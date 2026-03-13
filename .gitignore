@@ -1,0 +1,25 @@
+# macOS
+.DS_Store
+
+# Python environments
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Test/report artifacts
+report/screenshots/
+report/*.docx
+
+# Logs
+*.log
+
+# Node / React Native
+node_modules/
+
+# Android / iOS build artifacts
+**/android/.gradle/
+**/android/build/
+**/android/app/build/
+**/ios/build/
+**/Pods/

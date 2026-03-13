@@ -1,0 +1,181 @@
+import os
+import subprocess
+from datetime import datetime
+
+from framework.core.driver_factory import create_driver
+from framework.core.excel_reader import ExcelReader
+from framework.core.word_report import WordReport
+from framework.core.logger import get_logger
+from framework.core import config
+from framework.utils.screenshot import take_screenshot
+from framework.pages.login_page import LoginPage
+
+logger = get_logger(__name__)
+
+
+def _append_report_evidence(context, title, content):
+    if hasattr(context, "report") and context.report is not None:
+        context.report.add_text_evidence(title, content)
+
+
+def _cleanup_screenshots_dir():
+    if not os.path.isdir(config.SCREENSHOTS_DIR):
+        return
+    for file_name in os.listdir(config.SCREENSHOTS_DIR):
+        if file_name.lower().endswith(".png"):
+            file_path = os.path.join(config.SCREENSHOTS_DIR, file_name)
+            try:
+                os.remove(file_path)
+            except OSError:
+                pass
+
+
+def reset_app_state(context):
+    """Reinicia la app al final de cada escenario para aislar pruebas."""
+    driver = getattr(context, "driver", None)
+    if driver is None:
+        return
+
+    reset_mode = getattr(context, "reset_mode", "hard")
+
+    app_id = (
+        config.ANDROID_APP_PACKAGE
+        if context.platform == "android"
+        else config.IOS_BUNDLE_ID
+    )
+
+    try:
+        if context.platform == "android":
+            driver.terminate_app(app_id)
+            if reset_mode == "hard":
+                clear_result = subprocess.run(
+                    ["adb", "shell", "pm", "clear", app_id],
+                    check=True,
+                    capture_output=True,
+                    text=True
+                )
+                pid_result = subprocess.run(
+                    ["adb", "shell", "pidof", app_id],
+                    check=False,
+                    capture_output=True,
+                    text=True
+                )
+                is_running = bool(pid_result.stdout.strip())
+                clear_output = (clear_result.stdout or clear_result.stderr).strip()
+                verification_msg = (
+                    f"pm clear: {clear_output or 'sin salida'} | "
+                    f"proceso activo tras limpieza: {is_running}"
+                )
+                _append_report_evidence(context, "Reset post-escenario (Android hard)", verification_msg)
+                logger.info(f"Verificación reset hard: {verification_msg}")
+            if reset_mode == "hard":
+                logger.info("Reinicio duro aplicado: app cerrada y caché limpiada")
+            else:
+                driver.activate_app(app_id)
+                logger.info("Reinicio suave aplicado: app cerrada y relanzada")
+        else:
+            # En iOS simulador/dispositivo relanzamos para dejar estado limpio.
+            driver.terminate_app(app_id)
+            driver.activate_app(app_id)
+            if reset_mode == "hard":
+                logger.info("En iOS se aplicó reinicio suave (hard reset no implementado)")
+            else:
+                logger.info("Reinicio suave aplicado en iOS")
+    except Exception as e:
+        logger.warning(f"No se pudo reiniciar la app al finalizar escenario: {e}")
+
+def before_all(context):
+    # 1. Determinar plataforma
+    context.platform = os.getenv("PLATFORM", "android").lower()
+    logger.info(f"Plataforma seleccionada: {context.platform}")
+    context.reset_mode = os.getenv("APP_RESET_MODE", "hard").lower()
+    if context.reset_mode not in ("hard", "soft"):
+        logger.warning(f"APP_RESET_MODE inválido: {context.reset_mode}. Se usará 'hard'")
+        context.reset_mode = "hard"
+    logger.info(f"Modo de reinicio post-escenario: {context.reset_mode}")
+
+    # 2. Cargar TODA la data del Excel
+    context.all_test_data = ExcelReader.get_data(config.EXCEL_FILE)
+    logger.info(f"Filas cargadas desde Excel: {len(context.all_test_data)}")
+
+    # 2.1 Inicializar un único reporte para toda la ejecución
+    first_row = context.all_test_data[0] if context.all_test_data else {}
+    device_name = (
+        config.ANDROID_DEVICE_NAME
+        if context.platform == "android"
+        else config.IOS_DEVICE_NAME
+    )
+    context.report = WordReport(
+        tester_name=first_row.get('QA_Responsable', 'QA Team'),
+        test_name="Ejecución completa Behave",
+        platform=context.platform,
+        device=device_name
+    )
+    context.report_name = f"Reporte_Ejecucion_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+    context.executed_scenarios = 0
+
+    # Limpiar screenshots residuales al iniciar la corrida
+    _cleanup_screenshots_dir()
+
+    # 3. Inicializar el Driver (solo una vez para la suite)
+    context.driver = None
+    try:
+        context.driver = create_driver(context.platform)
+        logger.info("Driver inicializado correctamente")
+    except Exception as e:
+        logger.error(f"Error al inicializar el driver: {e}")
+        raise
+
+def before_scenario(context, scenario):
+    app_id = (
+        config.ANDROID_APP_PACKAGE
+        if context.platform == "android"
+        else config.IOS_BUNDLE_ID
+    )
+    context.driver.activate_app(app_id)
+
+    # 1. Buscar la data específica para este escenario usando el nombre o un tag
+    # Buscamos en el Excel la fila donde 'Escenario_Nombre' coincida con el nombre en Gherkin
+    context.current_data = next((row for row in context.all_test_data 
+                                if row['Escenario_Nombre'] == scenario.name), None)
+
+    context.executed_scenarios += 1
+    _append_report_evidence(
+        context,
+        f"Escenario #{context.executed_scenarios}",
+        f"Nombre: {scenario.name}"
+    )
+    
+    # 3. Inicializar las Pages para este escenario
+    context.login_page = LoginPage(context.driver, context.platform)
+
+def after_step(context, step):
+    # Tomar evidencia de cada paso, sea que falló o pasó
+    if hasattr(context, 'report') and context.report is not None:
+        step_label = f"{step.step_type.upper()} {step.name}"
+        img_path = take_screenshot(context.driver, step_label)
+        if img_path:
+            context.report.add_step_evidence(step_label, img_path)
+            try:
+                os.remove(img_path)
+            except OSError:
+                logger.warning(f"No se pudo eliminar screenshot temporal: {img_path}")
+
+def after_scenario(context, scenario):
+    if hasattr(context, 'report') and context.report is not None:
+        _append_report_evidence(
+            context,
+            f"Resultado escenario: {scenario.name}",
+            f"Estado: {scenario.status}"
+        )
+
+    reset_app_state(context)
+
+def after_all(context):
+    if hasattr(context, 'report') and context.report is not None:
+        context.report.save_report(context.report_name)
+        logger.info(f"Reporte único guardado: {context.report_name}.docx")
+
+    if getattr(context, 'driver', None) is not None:
+        context.driver.quit()
+        logger.info("Driver cerrado correctamente")
