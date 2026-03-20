@@ -24,3 +24,8 @@ class LoginLocators:
         "android": ("accessibility id", "loginBtn"),
         "ios": ("accessibility id", "loginBtn")
     }
+
+    ERROR_MESSAGE = {
+        "android": ("xpath", "//android.widget.TextView[@resource-id='android:id/message']"),
+        "ios": ("accessibility id", "error")
+    }

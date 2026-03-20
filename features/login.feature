@@ -10,3 +10,14 @@ Feature: Login en The App
     Examples: DATA
       | ID    |
       | 02 |
+
+  @loginFallido @smoke 
+  Scenario Outline: Login Fallido
+    Given cargo la data del excel con ID "<ID>"
+    Given que abro la aplicación "TheApp"
+    When ingreso username y password desde el excel
+    Then muestra un mensaje de error "Invalid login credentials, please try again"
+
+    Examples: DATA
+      | ID    |
+      | 03 |

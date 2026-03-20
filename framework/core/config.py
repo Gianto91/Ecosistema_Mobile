@@ -17,6 +17,8 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 DATA_DIR = os.path.join(BASE_DIR, "data")
 REPORT_DIR = os.path.join(BASE_DIR, "report")
 SCREENSHOTS_DIR = os.path.join(REPORT_DIR, "screenshots")
+REPORT_ASSETS_DIR = os.path.join(REPORT_DIR, "assets")
+REPORT_LOGO_FILE = os.getenv("REPORT_LOGO_FILE", os.path.join(REPORT_ASSETS_DIR, "qa_logo.png"))
 EXCEL_FILE = os.path.join(DATA_DIR, "test_data.xlsx")
 
 # ── Dispositivos ───────────────────────────────────────────────────────────────

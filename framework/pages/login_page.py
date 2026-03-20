@@ -15,9 +15,14 @@ class LoginPage(BasePage):
     def click_en_login(self):
         self.click(LoginLocators.BTN_LOGIN)
 
+    def obtener_mensaje_error(self):
+        self.wait_for_element(LoginLocators.ERROR_MESSAGE)
+        return self.get_text(LoginLocators.ERROR_MESSAGE)
+
     def realizar_login_completo(self, usuario, password):
         """Método de alto nivel para el step de Behave"""
         self.abrir_pantalla_login()
         self.ingresar_usuario(usuario)
         self.ingresar_password(password)
         self.click_en_login()
+

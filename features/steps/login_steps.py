@@ -42,3 +42,12 @@ def step_then_verify_report(context):
     assert hasattr(context, 'report'), "El reporte no fue inicializado en before_scenario"
     assert context.report is not None, "El objeto WordReport es None"
     logger.info("Verificación de reporte OK")
+
+@then('muestra un mensaje de error "{error_message}"')
+def step_then_verify_error_message(context, error_message):
+    if error_message.strip().lower() == "mensaje de error":
+        error_message = context.current_data.get('Resultado_Esperado', '').strip()
+
+    actual_error = context.login_page.obtener_mensaje_error()
+    assert actual_error.strip() == error_message, f"El mensaje de error esperado es '{error_message}', pero se obtuvo '{actual_error}'"
+    logger.info("Verificación de mensaje de error OK")

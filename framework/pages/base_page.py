@@ -30,3 +30,9 @@ class BasePage:
         el = self.find_element_custom(locator_dict)
         el.clear()
         el.send_keys(text)
+
+    def wait_for_element(self, locator_dict):
+        return self.find_element_custom(locator_dict)
+
+    def get_text(self, locator_dict):
+        return self.find_element_custom(locator_dict).text

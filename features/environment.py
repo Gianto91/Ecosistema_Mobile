@@ -105,14 +105,20 @@ def before_all(context):
         if context.platform == "android"
         else config.IOS_DEVICE_NAME
     )
+    report_test_name = first_row.get('Prueba', 'Ejecución completa Behave')
+    if report_test_name is None or str(report_test_name).strip() == "":
+        report_test_name = "Ejecución completa Behave"
+
     context.report = WordReport(
         tester_name=first_row.get('QA_Responsable', 'QA Team'),
-        test_name="Ejecución completa Behave",
+        test_name=str(report_test_name).strip(),
         platform=context.platform,
-        device=device_name
+        device=device_name,
+        logo_path=config.REPORT_LOGO_FILE
     )
     context.report_name = f"Reporte_Ejecucion_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
     context.executed_scenarios = 0
+    context.failed_scenarios = 0
 
     # Limpiar screenshots residuales al iniciar la corrida
     _cleanup_screenshots_dir()
@@ -138,6 +144,12 @@ def before_scenario(context, scenario):
     # Buscamos en el Excel la fila donde 'Escenario_Nombre' coincida con el nombre en Gherkin
     context.current_data = next((row for row in context.all_test_data 
                                 if row['Escenario_Nombre'] == scenario.name), None)
+
+    if hasattr(context, 'report') and context.report is not None:
+        scenario_name_for_header = None
+        if context.current_data:
+            scenario_name_for_header = context.current_data.get('Escenario_Nombre')
+        context.report.set_test_name(scenario_name_for_header or scenario.name)
 
     context.executed_scenarios += 1
     _append_report_evidence(
@@ -169,12 +181,28 @@ def after_scenario(context, scenario):
             f"Estado: {scenario.status}"
         )
 
+    status_name = getattr(scenario.status, "name", str(scenario.status)).lower()
+    if status_name in ("failed", "error", "hook_error", "undefined"):
+        context.failed_scenarios += 1
+        logger.info(
+            f"Escenario marcado como fallido para reporte: {scenario.name} (status={status_name})"
+        )
+
     reset_app_state(context)
 
 def after_all(context):
     if hasattr(context, 'report') and context.report is not None:
-        context.report.save_report(context.report_name)
-        logger.info(f"Reporte único guardado: {context.report_name}.docx")
+        run_has_failures = bool(getattr(context, "failed", False)) or context.failed_scenarios > 0
+        logger.info(
+            f"Resumen ejecución: failed_flag={getattr(context, 'failed', False)}, "
+            f"failed_scenarios={context.failed_scenarios}, "
+            f"estado_cabecera={'FALLIED' if run_has_failures else 'APROVED'}"
+        )
+        context.report.set_test_status(not run_has_failures)
+        status_suffix = "fallied" if run_has_failures else "Aproved"
+        report_file_name = f"{context.report_name}-{status_suffix}"
+        context.report.save_report(report_file_name)
+        logger.info(f"Reporte único guardado: {report_file_name}.docx")
 
     if getattr(context, 'driver', None) is not None:
         context.driver.quit()
