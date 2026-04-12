@@ -147,9 +147,12 @@ def before_scenario(context, scenario):
 
     if hasattr(context, 'report') and context.report is not None:
         scenario_name_for_header = None
+        scenario_id_for_header = None
         if context.current_data:
             scenario_name_for_header = context.current_data.get('Escenario_Nombre')
+            scenario_id_for_header = context.current_data.get('ID')
         context.report.set_test_name(scenario_name_for_header or scenario.name)
+        context.report.set_test_id(scenario_id_for_header or "N/A")
 
     context.executed_scenarios += 1
     _append_report_evidence(
