@@ -9,8 +9,27 @@ from framework.core.logger import get_logger
 from framework.core import config
 from framework.utils.screenshot import take_screenshot
 from framework.pages.login_page import LoginPage
+from framework.pages.booking_search_page import BookingSearchPage
 
 logger = get_logger(__name__)
+
+
+def _resolve_sheet_name_from_tags(scenario, available_sheets):
+    """Obtiene la hoja a partir de tags @hoja_<NombreHoja> o @sheet_<NombreHoja>."""
+    if not available_sheets:
+        return "Hoja1"
+
+    tags = getattr(scenario, "tags", [])
+    for tag in tags:
+        tag_value = str(tag).strip()
+        for prefix in ("hoja_", "sheet_"):
+            if tag_value.lower().startswith(prefix):
+                candidate = tag_value[len(prefix):]
+                for sheet_name in available_sheets:
+                    if sheet_name.lower() == candidate.lower():
+                        return sheet_name
+
+    return "Hoja1" if "Hoja1" in available_sheets else available_sheets[0]
 
 
 def _append_report_evidence(context, title, content):
@@ -94,9 +113,19 @@ def before_all(context):
         context.reset_mode = "hard"
     logger.info(f"Modo de reinicio post-escenario: {context.reset_mode}")
 
-    # 2. Cargar TODA la data del Excel
-    context.all_test_data = ExcelReader.get_data(config.EXCEL_FILE)
-    logger.info(f"Filas cargadas desde Excel: {len(context.all_test_data)}")
+    # 2. Descubrir hojas y cargar data por defecto
+    context.available_sheets = ExcelReader.get_sheet_names(config.EXCEL_FILE)
+    if not context.available_sheets:
+        raise RuntimeError("No se encontraron hojas en test_data.xlsx")
+
+    context.sheet_data_cache = {}
+    default_sheet = "Hoja1" if "Hoja1" in context.available_sheets else context.available_sheets[0]
+    context.all_test_data = ExcelReader.get_data(config.EXCEL_FILE, default_sheet)
+    context.sheet_data_cache[default_sheet] = context.all_test_data
+    logger.info(
+        f"Hojas disponibles: {context.available_sheets}. "
+        f"Hoja por defecto: {default_sheet} | Filas: {len(context.all_test_data)}"
+    )
 
     # 2.1 Inicializar un único reporte para toda la ejecución
     first_row = context.all_test_data[0] if context.all_test_data else {}
@@ -140,6 +169,14 @@ def before_scenario(context, scenario):
     )
     context.driver.activate_app(app_id)
 
+    selected_sheet = _resolve_sheet_name_from_tags(scenario, context.available_sheets)
+    if selected_sheet in context.sheet_data_cache:
+        context.all_test_data = context.sheet_data_cache[selected_sheet]
+    else:
+        context.all_test_data = ExcelReader.get_data(config.EXCEL_FILE, selected_sheet)
+        context.sheet_data_cache[selected_sheet] = context.all_test_data
+    context.current_sheet = selected_sheet
+
     # 1. Buscar la data específica para este escenario usando el nombre o un tag
     # Buscamos en el Excel la fila donde 'Escenario_Nombre' coincida con el nombre en Gherkin
     context.current_data = next((row for row in context.all_test_data 
@@ -158,11 +195,12 @@ def before_scenario(context, scenario):
     _append_report_evidence(
         context,
         f"Escenario #{context.executed_scenarios}",
-        f"Nombre: {scenario.name}"
+        f"Nombre: {scenario.name} | Hoja: {context.current_sheet}"
     )
     
     # 3. Inicializar las Pages para este escenario
     context.login_page = LoginPage(context.driver, context.platform)
+    context.booking_page = BookingSearchPage(context.driver, context.platform)
 
 def after_step(context, step):
     # Tomar evidencia de cada paso, sea que falló o pasó

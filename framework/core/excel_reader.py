@@ -2,6 +2,17 @@ import openpyxl
 
 class ExcelReader:
     @staticmethod
+    def get_sheet_names(file_path):
+        try:
+            workbook = openpyxl.load_workbook(file_path, read_only=True)
+            sheet_names = list(workbook.sheetnames)
+            workbook.close()
+            return sheet_names
+        except Exception as e:
+            print(f"Error leyendo hojas del Excel: {e}")
+            return []
+
+    @staticmethod
     def get_data(file_path, sheet_name="Hoja1"):
         try:
             workbook = openpyxl.load_workbook(file_path)
@@ -20,6 +31,7 @@ class ExcelReader:
                 row_data = dict(zip(headers, row))
                 data.append(row_data)
 
+            workbook.close()
             return data
         except Exception as e:
             print(f"Error leyendo el Excel: {e}")

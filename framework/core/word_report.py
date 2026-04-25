@@ -9,6 +9,8 @@ from datetime import datetime
 import os
 import re
 
+from framework.core import config
+
 class WordReport:
     def __init__(self, tester_name, test_name, platform, device, logo_path=None):
         self.doc = Document()
@@ -221,8 +223,8 @@ class WordReport:
 
     def save_report(self, filename):
         """Guarda el archivo .docx en la carpeta report/"""
-        # Aseguramos que la carpeta exista
-        output_dir = "report"
+        # Aseguramos que la carpeta exista en la ruta del proyecto
+        output_dir = config.REPORT_DIR
         if not os.path.exists(output_dir):
             os.makedirs(output_dir)
             
