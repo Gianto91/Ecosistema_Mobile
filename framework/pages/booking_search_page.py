@@ -1,3 +1,40 @@
+from framework.pages.base_page import BasePage
+from framework.locators.booking_locators import BookingLocators
+
+
+class BookingSearchPage(BasePage):
+
+    def abrir_pantalla_busqueda(self):
+        self.click(BookingLocators.MENU_BOOKING_SEARCH)
+
+    def ingresar_destino(self, destino):
+        self.type_text(BookingLocators.INPUT_DESTINATION, destino)
+
+    def seleccionar_fecha_desde(self, fecha):
+        # Implementación mínima: escribe la fecha en el campo
+        self.type_text(BookingLocators.INPUT_DATE_FROM, fecha)
+
+    def seleccionar_fecha_hasta(self, fecha):
+        self.type_text(BookingLocators.INPUT_DATE_TO, fecha)
+
+    def click_en_buscar(self):
+        self.click(BookingLocators.BTN_SEARCH)
+
+    def obtener_resultados(self):
+        self.wait_for_element(BookingLocators.RESULT_ITEM)
+        return self.get_elements(BookingLocators.RESULT_ITEM)
+
+    def seleccionar_resultado_por_indice(self, indice=0):
+        items = self.obtener_resultados()
+        if items and len(items) > indice:
+            items[indice].click()
+
+    def realizar_busqueda(self, destino, fecha_desde, fecha_hasta):
+        self.abrir_pantalla_busqueda()
+        self.ingresar_destino(destino)
+        self.seleccionar_fecha_desde(fecha_desde)
+        self.seleccionar_fecha_hasta(fecha_hasta)
+        self.click_en_buscar()
 from datetime import datetime
 
 from appium.webdriver.common.appiumby import AppiumBy

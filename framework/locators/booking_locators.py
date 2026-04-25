@@ -1,4 +1,41 @@
 class BookingLocators:
+    # Formato: "plataforma": (estrategia, selector)
+
+    # Opción del menú principal para entrar a la búsqueda de reservas
+    MENU_BOOKING_SEARCH = {
+        "android": ("accessibility id", "Booking Search"),
+        "ios": ("accessibility id", "Booking Search")
+    }
+
+    # Campo de destino / búsqueda
+    INPUT_DESTINATION = {
+        "android": ("accessibility id", "destinationInput"),
+        "ios": ("accessibility id", "destinationInput")
+    }
+
+    # Campos de fecha (desde / hasta)
+    INPUT_DATE_FROM = {
+        "android": ("accessibility id", "dateFrom"),
+        "ios": ("accessibility id", "dateFrom")
+    }
+
+    INPUT_DATE_TO = {
+        "android": ("accessibility id", "dateTo"),
+        "ios": ("accessibility id", "dateTo")
+    }
+
+    # Botón de búsqueda
+    BTN_SEARCH = {
+        "android": ("accessibility id", "searchBtn"),
+        "ios": ("accessibility id", "searchBtn")
+    }
+
+    # Resultado individual en la lista de resultados
+    RESULT_ITEM = {
+        "android": ("xpath", "//android.widget.ListView/android.view.ViewGroup"),
+        "ios": ("xpath", "//XCUIElementTypeTable/XCUIElementTypeCell")
+    }
+class BookingLocators:
     # Pre-flujo / permisos
     BTN_OK_NOTIFICATION = {
         "android": (
